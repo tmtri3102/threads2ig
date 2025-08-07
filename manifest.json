@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "Threads2IG",
   "version": "1.0",
-  "description": "Generate an Instagram-ready post image from a Threads URL (using available static data).",
-  "permissions": ["activeTab", "contextMenus", "storage"],
+  "description": "Generate an Instagram-ready post image from a Threads URL, with custom avatar.",
+  "permissions": ["activeTab", "contextMenus", "storage", "downloads"],
   "host_permissions": ["https://www.threads.com/*"],
   "background": {
     "service_worker": "background.js"
@@ -11,13 +11,13 @@
   "action": {
     "default_popup": "popup.html",
     "default_icon": {
-      "16": "images/icon16.png",
-      "48": "images/icon48.png"
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png"
     }
   },
-  "images": {
-    "16": "images/icon16.png",
-    "48": "images/icon48.png",
-    "128": "images/icon128.png"
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
   }
 }

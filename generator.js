@@ -1,4 +1,4 @@
-// generator.js - With User Avatar Upload Feature
+// generator.js - Stable, with optional auto-download avatar trigger
 
 document.addEventListener("DOMContentLoaded", async () => {
   const urlParams = new URLSearchParams(window.location.search);
@@ -17,7 +17,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   let uploadedAvatarDataURL = "placeholder-avatar.png"; // Stores the user's uploaded avatar
   let postData = {
-    avatarUrl: uploadedAvatarDataURL, // Will use placeholder initially, then user-uploaded
+    avatarUrl: uploadedAvatarDataURL, // Will use placeholder until user uploads
     username: "Unknown User",
     postText: "Could not retrieve post text.",
   };
@@ -34,8 +34,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   loadingSpinner.style.display = "block";
 
   try {
+    // Request HTML content from background script (the stable fetchThreadsHtml action)
     const htmlResponse = await chrome.runtime.sendMessage({
-      action: "fetchThreadsHtml",
+      action: "fetchThreadsHtml", // This is the simple HTML fetch that consistently works
       url: threadsUrl,
     });
 
@@ -46,6 +47,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     statusMessage.textContent = "Parsing post data from meta tags...";
 
+    // DOMParser is available here in generator.js (page context)
     const parser = new DOMParser();
     const doc = parser.parseFromString(htmlContent, "text/html");
 
@@ -53,6 +55,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     console.log(
       "Parsed document object available as window.parsedDoc. Inspect its <head> for meta tags."
     );
+
+    let ogImageUrlFromMeta = null; // Variable to store the avatar URL from meta
 
     try {
       const ogTitleMeta = doc.querySelector('meta[property="og:title"]');
@@ -77,6 +81,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (ogDescriptionMeta && ogDescriptionMeta.content) {
         postData.postText = ogDescriptionMeta.content;
       }
+
+      // Get the original og:image URL
+      const ogImageMeta = doc.querySelector('meta[property="og:image"]');
+      if (ogImageMeta && ogImageMeta.content) {
+        ogImageUrlFromMeta = ogImageMeta.content;
+      }
     } catch (parseError) {
       console.error(
         "Error during meta HTML parsing (non-critical fields may be missing):",
@@ -86,24 +96,34 @@ document.addEventListener("DOMContentLoaded", async () => {
       statusMessage.classList.add("warning-message");
     }
 
-    statusMessage.textContent = "Preview generated. Please upload avatar.";
-    loadingSpinner.style.display = "none";
-    policyUploadSection.classList.remove("hidden"); // Show policy message and upload section
+    // Now, trigger the avatar download from the background script if URL is found
+    if (ogImageUrlFromMeta) {
+      chrome.runtime.sendMessage({
+        action: "downloadAvatar", // Request background.js to download this URL
+        avatarUrl: ogImageUrlFromMeta,
+      });
+      statusMessage.textContent = `Preview generated. Avatar download initiated (check your downloads folder). Please upload the downloaded avatar here to include it in the screenshot.`;
+      statusMessage.classList.add("info-message");
+    } else {
+      statusMessage.textContent = `Preview generated. No original avatar found for download. Please upload an avatar.`;
+      statusMessage.classList.add("warning-message");
+    }
 
-    // Initial render with placeholder
-    renderPostPreview(postData);
+    loadingSpinner.style.display = "none";
+    policyUploadSection.classList.remove("hidden");
+
+    renderPostPreview(postData); // Render with placeholder first
     postPreviewContainer.classList.remove("hidden");
-    downloadButton.disabled = true; // Initially disabled
+    downloadButton.disabled = true; // Still initially disabled until user uploads
   } catch (error) {
     statusMessage.textContent = `Error: ${error.message}. Please check the URL and try again.`;
     statusMessage.classList.add("error");
     loadingSpinner.style.display = "none";
-    // Hide upload section if there's a main error
     policyUploadSection.classList.add("hidden");
     return;
   }
 
-  // --- Avatar Upload Logic ---
+  // --- Avatar Upload Logic (Remains the same) ---
   avatarUploadInput.addEventListener("change", (event) => {
     const file = event.target.files[0];
     if (file) {
@@ -122,13 +142,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         uploadedAvatarDataURL = e.target.result;
         uploadedAvatarPreview.src = uploadedAvatarDataURL;
         uploadedAvatarPreview.classList.remove("hidden");
-        uploadStatusMessage.textContent = "Avatar uploaded successfully!";
+        uploadStatusMessage.textContent =
+          "Avatar uploaded successfully! Click Download to save.";
         uploadStatusMessage.classList.remove("hidden", "error");
 
-        // Update post preview with the new avatar
         postData.avatarUrl = uploadedAvatarDataURL;
         renderPostPreview(postData);
-        downloadButton.disabled = false; // Enable download button
+        downloadButton.disabled = false;
       };
       reader.onerror = () => {
         uploadStatusMessage.textContent = "Failed to read file.";
@@ -137,17 +157,18 @@ document.addEventListener("DOMContentLoaded", async () => {
         uploadedAvatarDataURL = "placeholder-avatar.png";
         downloadButton.disabled = true;
       };
-      reader.readAsDataURL(file); // Read the file as a Data URL
+      reader.readAsDataURL(file);
     } else {
       uploadedAvatarDataURL = "placeholder-avatar.png";
       uploadedAvatarPreview.classList.add("hidden");
-      uploadStatusMessage.textContent = "No avatar selected.";
+      uploadStatusMessage.textContent =
+        "No avatar selected. Please upload an avatar.";
       uploadStatusMessage.classList.remove("hidden");
       downloadButton.disabled = true;
     }
   });
 
-  // --- Functions to render the HTML structure and convert to image ---
+  // --- Functions to render the HTML structure and convert to image (Remains the same) ---
 
   function renderPostPreview(data) {
     postPreviewContainer.innerHTML = `
@@ -161,12 +182,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         </div>
       </div>
     `;
-    postPreviewContainer.offsetHeight; // Force a reflow
+    postPreviewContainer.offsetHeight;
   }
 
   downloadButton.addEventListener("click", async () => {
     statusMessage.textContent = "Preparing image for download...";
-    statusMessage.classList.remove("error", "warning-message");
+    statusMessage.classList.remove("error", "warning-message", "info-message");
     loadingSpinner.style.display = "block";
     downloadButton.disabled = true;
 
@@ -178,16 +199,16 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
 
       const canvas = await html2canvas(postPreviewContainer, {
-        scale: 2, // High resolution for better quality
+        scale: 2,
         useCORS: true,
-        allowTaint: true, // Important for user-uploaded images if they are loaded locally, not from CDN directly
+        allowTaint: true,
       });
 
       const imageFormat = "image/png";
       const imageDataURL = canvas.toDataURL(imageFormat);
 
       const link = document.createElement("a");
-      link.download = `threads-post-${Date.now()}.png`; // Unique filename
+      link.download = `threads-post-${Date.now()}.png`;
       link.href = imageDataURL;
       document.body.appendChild(link);
       link.click();
