@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Threads2IG Image Generator</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="html2canvas.min.js"></script>
+  </head>
+  <body>
+    <div class="header">
+      <h1>Threads2IG Image Generator</h1>
+      <p id="status-message">Loading Threads post data...</p>
+    </div>
+
+    <div class="generator-content">
+      <div id="loading-spinner" class="spinner"></div>
+
+      <!-- Policy Message and Avatar Upload -->
+      <div class="policy-upload-section hidden">
+        <p class="info-message">
+          Note: Threads' security policies prevent automatic avatar loading.
+          Please upload the author's avatar image manually below.
+        </p>
+        <div class="avatar-upload-area">
+          <input
+            type="file"
+            id="avatarUpload"
+            accept="image/png, image/jpeg, image/webp"
+            class="hidden"
+          />
+          <label for="avatarUpload" class="upload-button"
+            >Upload Avatar Image</label
+          >
+          <img
+            id="uploadedAvatarPreview"
+            class="uploaded-avatar-preview hidden"
+            src="#"
+            alt="Uploaded Avatar Preview"
+          />
+          <p id="upload-status" class="hidden"></p>
+        </div>
+      </div>
+
+      <!-- The recreated Threads post will be injected -->
+      <div id="threads-post-preview" class="post-preview-container hidden">
+        <!-- Dynamic content will be loaded here by generator.js -->
+      </div>
+
+      <div class="controls">
+        <button id="downloadBtn" disabled>Download for Instagram</button>
+      </div>
+    </div>
+
+    <script src="generator.js"></script>
+  </body>
+</html>
