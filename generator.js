@@ -1,180 +1,111 @@
-// generator.js - Stable, with optional auto-download avatar trigger
-
+// generator.js
 document.addEventListener("DOMContentLoaded", async () => {
   const urlParams = new URLSearchParams(window.location.search);
   const threadsUrl = urlParams.get("url");
-
   const statusMessage = document.getElementById("status-message");
   const loadingSpinner = document.getElementById("loading-spinner");
-  const policyUploadSection = document.querySelector(".policy-upload-section");
-  const avatarUploadInput = document.getElementById("avatarUpload");
-  const uploadedAvatarPreview = document.getElementById(
-    "uploadedAvatarPreview"
-  );
-  const uploadStatusMessage = document.getElementById("upload-status");
   const postPreviewContainer = document.getElementById("threads-post-preview");
   const downloadButton = document.getElementById("downloadBtn");
 
-  let uploadedAvatarDataURL = "placeholder-avatar.png"; // Stores the user's uploaded avatar
-  let postData = {
-    avatarUrl: uploadedAvatarDataURL, // Will use placeholder until user uploads
-    username: "Unknown User",
-    postText: "Could not retrieve post text.",
-  };
-
-  // --- Initial Loading and Data Fetching ---
   if (!threadsUrl) {
-    statusMessage.textContent = "Error: No Threads URL provided.";
+    statusMessage.textContent = "No URL provided.";
     statusMessage.classList.add("error");
     loadingSpinner.style.display = "none";
     return;
   }
-
-  statusMessage.textContent = `Fetching content from ${threadsUrl}...`;
-  loadingSpinner.style.display = "block";
 
   try {
-    // Request HTML content from background script (the stable fetchThreadsHtml action)
-    const htmlResponse = await chrome.runtime.sendMessage({
-      action: "fetchThreadsHtml", // This is the simple HTML fetch that consistently works
+    statusMessage.textContent = "Fetching data...";
+    loadingSpinner.style.display = "block";
+
+    const response = await chrome.runtime.sendMessage({
+      action: "fetchHtml",
       url: threadsUrl,
     });
+    let html = response.html;
 
-    if (htmlResponse.error) {
-      throw new Error(`Failed to fetch Threads HTML: ${htmlResponse.error}`);
+    if (!response.success || !html) {
+      throw new Error("Failed to fetch HTML.");
     }
-    const htmlContent = htmlResponse.html;
 
-    statusMessage.textContent = "Parsing post data from meta tags...";
-
-    // DOMParser is available here in generator.js (page context)
     const parser = new DOMParser();
-    const doc = parser.parseFromString(htmlContent, "text/html");
+    const doc = parser.parseFromString(html, "text/html");
 
-    window.parsedDoc = doc; // For debugging
-    console.log(
-      "Parsed document object available as window.parsedDoc. Inspect its <head> for meta tags."
-    );
+    const ogTitle =
+      doc.querySelector('meta[property="og:title"]')?.content || "";
+    const ogDescription =
+      doc.querySelector('meta[property="og:description"]')?.content || "";
+    const ogImage =
+      doc.querySelector('meta[property="og:image"]')?.content || "";
 
-    let ogImageUrlFromMeta = null; // Variable to store the avatar URL from meta
-
-    try {
-      const ogTitleMeta = doc.querySelector('meta[property="og:title"]');
-      if (ogTitleMeta && ogTitleMeta.content) {
-        const titleContent = ogTitleMeta.content;
-        const usernameMatch = titleContent.match(/@([\w.\-]+)\)/);
-        if (usernameMatch && usernameMatch[1]) {
-          postData.username = `@${usernameMatch[1]}`;
-        } else {
-          const fallbackNameMatch = titleContent.match(/(.*) trên Threads/i);
-          if (fallbackNameMatch && fallbackNameMatch[1]) {
-            postData.username = fallbackNameMatch[1]
-              .replace(/Atomic Habits by | ✍️/g, "")
-              .trim();
-          }
-        }
-      }
-
-      const ogDescriptionMeta = doc.querySelector(
-        'meta[property="og:description"]'
-      );
-      if (ogDescriptionMeta && ogDescriptionMeta.content) {
-        postData.postText = ogDescriptionMeta.content;
-      }
-
-      // Get the original og:image URL
-      const ogImageMeta = doc.querySelector('meta[property="og:image"]');
-      if (ogImageMeta && ogImageMeta.content) {
-        ogImageUrlFromMeta = ogImageMeta.content;
-      }
-    } catch (parseError) {
-      console.error(
-        "Error during meta HTML parsing (non-critical fields may be missing):",
-        parseError
-      );
-      statusMessage.textContent = `Error parsing some post data: ${parseError.message}`;
-      statusMessage.classList.add("warning-message");
-    }
-
-    // Now, trigger the avatar download from the background script if URL is found
-    if (ogImageUrlFromMeta) {
-      chrome.runtime.sendMessage({
-        action: "downloadAvatar", // Request background.js to download this URL
-        avatarUrl: ogImageUrlFromMeta,
+    const usernameMatch = ogTitle.match(/@([\w.\-]+)/);
+    const username = usernameMatch ? `@${usernameMatch[1]}` : "Unknown User";
+    let avatarUrl = "";
+    if (ogImage) {
+      const avatarResponse = await chrome.runtime.sendMessage({
+        action: "fetchAvatar",
+        url: ogImage,
       });
-      statusMessage.textContent = `Preview generated. Avatar download initiated (check your downloads folder). Please upload the downloaded avatar here to include it in the screenshot.`;
-      statusMessage.classList.add("info-message");
+      avatarUrl = avatarResponse.success
+        ? avatarResponse.avatarUrl
+        : generateAvatarPlaceholder(username);
     } else {
-      statusMessage.textContent = `Preview generated. No original avatar found for download. Please upload an avatar.`;
-      statusMessage.classList.add("warning-message");
+      avatarUrl = generateAvatarPlaceholder(username);
     }
 
-    loadingSpinner.style.display = "none";
-    policyUploadSection.classList.remove("hidden");
+    const postData = {
+      username,
+      postText: ogDescription || "No post text.",
+      avatarUrl,
+    };
 
-    renderPostPreview(postData); // Render with placeholder first
+    renderPostPreview(postData);
     postPreviewContainer.classList.remove("hidden");
-    downloadButton.disabled = true; // Still initially disabled until user uploads
+    downloadButton.disabled = false;
+    statusMessage.textContent = "Data loaded!";
+    loadingSpinner.style.display = "none";
   } catch (error) {
-    statusMessage.textContent = `Error: ${error.message}. Please check the URL and try again.`;
+    console.error("Fetch error:", error);
+    statusMessage.textContent = "Error fetching data. Using placeholder.";
     statusMessage.classList.add("error");
     loadingSpinner.style.display = "none";
-    policyUploadSection.classList.add("hidden");
-    return;
+
+    const postData = {
+      username: "Unknown User",
+      postText: "No post text.",
+      avatarUrl: generateAvatarPlaceholder("Unknown User"),
+    };
+    renderPostPreview(postData);
+    postPreviewContainer.classList.remove("hidden");
+    downloadButton.disabled = false;
   }
 
-  // --- Avatar Upload Logic (Remains the same) ---
-  avatarUploadInput.addEventListener("change", (event) => {
-    const file = event.target.files[0];
-    if (file) {
-      if (!file.type.startsWith("image/")) {
-        uploadStatusMessage.textContent =
-          "Please upload an image file (PNG, JPG, WEBP).";
-        uploadStatusMessage.classList.remove("hidden");
-        uploadedAvatarPreview.classList.add("hidden");
-        uploadedAvatarDataURL = "placeholder-avatar.png";
-        downloadButton.disabled = true;
-        return;
-      }
-
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        uploadedAvatarDataURL = e.target.result;
-        uploadedAvatarPreview.src = uploadedAvatarDataURL;
-        uploadedAvatarPreview.classList.remove("hidden");
-        uploadStatusMessage.textContent =
-          "Avatar uploaded successfully! Click Download to save.";
-        uploadStatusMessage.classList.remove("hidden", "error");
-
-        postData.avatarUrl = uploadedAvatarDataURL;
-        renderPostPreview(postData);
-        downloadButton.disabled = false;
-      };
-      reader.onerror = () => {
-        uploadStatusMessage.textContent = "Failed to read file.";
-        uploadStatusMessage.classList.remove("hidden");
-        uploadedAvatarPreview.classList.add("hidden");
-        uploadedAvatarDataURL = "placeholder-avatar.png";
-        downloadButton.disabled = true;
-      };
-      reader.readAsDataURL(file);
-    } else {
-      uploadedAvatarDataURL = "placeholder-avatar.png";
-      uploadedAvatarPreview.classList.add("hidden");
-      uploadStatusMessage.textContent =
-        "No avatar selected. Please upload an avatar.";
-      uploadStatusMessage.classList.remove("hidden");
-      downloadButton.disabled = true;
-    }
-  });
-
-  // --- Functions to render the HTML structure and convert to image (Remains the same) ---
+  function generateAvatarPlaceholder(username) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 96;
+    canvas.height = 96;
+    const ctx = canvas.getContext("2d");
+    const gradient = ctx.createLinearGradient(0, 0, 96, 96);
+    gradient.addColorStop(0, "#667eea");
+    gradient.addColorStop(1, "#764ba2");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 96, 96);
+    const initial = username
+      .charAt(username.startsWith("@") ? 1 : 0)
+      .toUpperCase();
+    ctx.fillStyle = "white";
+    ctx.font = "bold 36px Arial";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(initial, 48, 48);
+    return canvas.toDataURL();
+  }
 
   function renderPostPreview(data) {
     postPreviewContainer.innerHTML = `
       <div class="threads-card">
         <div class="threads-header">
-          <img src="${data.avatarUrl}" alt="${data.username}'s avatar" class="threads-avatar">
+          <img src="${data.avatarUrl}" alt="${data.username}'s avatar" class="threads-avatar" style="background: #f0f0f0;">
           <span class="threads-username">${data.username}</span>
         </div>
         <div class="threads-body">
@@ -182,43 +113,31 @@ document.addEventListener("DOMContentLoaded", async () => {
         </div>
       </div>
     `;
-    postPreviewContainer.offsetHeight;
   }
 
   downloadButton.addEventListener("click", async () => {
-    statusMessage.textContent = "Preparing image for download...";
-    statusMessage.classList.remove("error", "warning-message", "info-message");
+    statusMessage.textContent = "Generating image...";
     loadingSpinner.style.display = "block";
     downloadButton.disabled = true;
 
     try {
-      if (typeof html2canvas === "undefined") {
-        throw new Error(
-          "html2canvas library is not loaded. Check script path or if file exists."
-        );
-      }
-
       const canvas = await html2canvas(postPreviewContainer, {
-        scale: 2,
+        scale: 3,
         useCORS: true,
-        allowTaint: true,
+        backgroundColor: "#ffffff",
       });
-
-      const imageFormat = "image/png";
-      const imageDataURL = canvas.toDataURL(imageFormat);
-
       const link = document.createElement("a");
       link.download = `threads-post-${Date.now()}.png`;
-      link.href = imageDataURL;
+      link.href = canvas.toDataURL("image/png", 1.0);
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-
-      statusMessage.textContent = "Image downloaded!";
+      statusMessage.textContent = "Downloaded!";
+      statusMessage.classList.remove("error");
     } catch (error) {
-      statusMessage.textContent = `Error downloading image: ${error.message}`;
+      console.error("Download error:", error);
+      statusMessage.textContent = `Error: ${error.message}`;
       statusMessage.classList.add("error");
-      console.error("Download Error:", error);
     } finally {
       loadingSpinner.style.display = "none";
       downloadButton.disabled = false;

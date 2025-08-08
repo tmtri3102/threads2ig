@@ -3,7 +3,7 @@
   "name": "Threads2IG",
   "version": "1.0",
   "description": "Generate an Instagram-ready post image from a Threads URL, with custom avatar.",
-  "permissions": ["activeTab", "contextMenus", "storage", "downloads"],
+  "permissions": ["activeTab", "contextMenus", "storage", "webRequest"],
   "host_permissions": ["https://www.threads.com/*"],
   "background": {
     "service_worker": "background.js"
@@ -19,5 +19,8 @@
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'; style-src 'self' 'unsafe-inline'"
   }
 }
