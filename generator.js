@@ -7,6 +7,26 @@ document.addEventListener("DOMContentLoaded", async () => {
   const postPreviewContainer = document.getElementById("threads-post-preview");
   const downloadButton = document.getElementById("downloadBtn");
 
+  // --- NEW: Get new control elements ---
+  const darkModeToggle = document.getElementById("darkModeToggle");
+  const bgControls = document.getElementById("bg-controls");
+  // ---
+
+  // --- NEW: Dark Mode Logic ---
+  darkModeToggle.addEventListener("change", () => {
+    document.body.classList.toggle("dark-mode");
+  });
+  // ---
+
+  // --- NEW: Background Color Logic ---
+  bgControls.addEventListener("click", (event) => {
+    if (event.target.classList.contains("color-swatch")) {
+      const color = event.target.dataset.color;
+      postPreviewContainer.style.backgroundColor = color;
+    }
+  });
+  // ---
+
   if (!threadsUrl) {
     statusMessage.textContent = "No URL provided.";
     statusMessage.classList.add("error");
@@ -61,6 +81,12 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     renderPostPreview(postData);
     postPreviewContainer.classList.remove("hidden");
+
+    // --- NEW: Show background controls and set a default color ---
+    bgControls.classList.remove("hidden");
+    postPreviewContainer.style.backgroundColor = "#f9d423"; // Default to yellow
+    // ---
+
     downloadButton.disabled = false;
     statusMessage.textContent = "Data loaded!";
     loadingSpinner.style.display = "none";
@@ -102,6 +128,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function renderPostPreview(data) {
+    // UPDATED: Now renders just the card, as the container is the frame
+    const formattedText = data.postText.replace(/\n/g, "<br>"); // Handle newlines
     postPreviewContainer.innerHTML = `
       <div class="threads-card">
         <div class="threads-header">
@@ -109,7 +137,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           <span class="threads-username">${data.username}</span>
         </div>
         <div class="threads-body">
-          <p class="threads-text">${data.postText}</p>
+          <p class="threads-text">${formattedText}</p>
         </div>
       </div>
     `;
@@ -121,10 +149,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     downloadButton.disabled = true;
 
     try {
+      // UPDATED: Now captures the entire preview container
+      // The backgroundColor is now inherited from the element's style, so no need to set it here
       const canvas = await html2canvas(postPreviewContainer, {
-        scale: 3,
+        scale: 2, // Scale 2 is usually sufficient and faster
         useCORS: true,
-        backgroundColor: "#ffffff",
       });
       const link = document.createElement("a");
       link.download = `threads-post-${Date.now()}.png`;

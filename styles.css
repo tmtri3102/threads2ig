@@ -4,7 +4,29 @@ body {
   max-width: 600px;
   margin: 20px auto;
   padding: 20px;
+  background-color: #f9f9f9;
+  color: #181818;
+  transition: background-color 0.3s, color 0.3s;
 }
+
+/* --- NEW: Dark Mode Styles --- */
+body.dark-mode {
+  background-color: #181818;
+  color: #f9f9f9;
+}
+body.dark-mode .threads-card {
+  background-color: #2b2b2b;
+  border-color: #444;
+}
+body.dark-mode button {
+  background-color: #0056b3;
+}
+body.dark-mode button:disabled {
+  background-color: #555;
+  color: #aaa;
+}
+/* --- End Dark Mode --- */
+
 .hidden {
   display: none;
 }
@@ -16,39 +38,140 @@ body {
   text-align: center;
   margin: 20px 0;
 }
+
+/* --- UPDATED: Screenshot Frame & Card --- */
+#threads-post-preview {
+  width: 550px;
+  height: 550px;
+  margin: 20px auto;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  transition: background-color 0.3s;
+}
 .threads-card {
   border: 1px solid #ccc;
-  padding: 15px;
-  border-radius: 8px;
+  padding: 25px;
+  border-radius: 15px;
   background: #fff;
+  width: 80%;
+  max-width: 450px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  transition: background-color 0.3s, border-color 0.3s;
 }
+/* --- End Updates --- */
+
 .threads-header {
   display: flex;
   align-items: center;
-  margin-bottom: 10px;
+  margin-bottom: 15px;
 }
 .threads-avatar {
   width: 48px;
   height: 48px;
   border-radius: 50%;
-  margin-right: 10px;
+  margin-right: 12px;
 }
 .threads-username {
   font-weight: bold;
+  font-size: 1.1em;
 }
 .threads-text {
   margin: 0;
-  font-size: 16px;
+  font-size: 18px;
+  line-height: 1.5;
+  white-space: pre-wrap; /* Allows newlines to be displayed */
 }
 button {
-  padding: 10px 20px;
+  display: block;
+  width: 100%;
+  margin: 10px 0;
+  padding: 12px 20px;
   background: #007bff;
   color: white;
   border: none;
-  border-radius: 5px;
+  border-radius: 8px;
   cursor: pointer;
+  font-size: 1em;
 }
 button:disabled {
   background: #ccc;
   cursor: not-allowed;
 }
+
+/* --- NEW: Header & Toggle Switch --- */
+.header-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+.dark-mode-container {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 50px;
+  height: 28px;
+}
+.switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: #ccc;
+  transition: 0.4s;
+}
+.slider.round {
+  border-radius: 28px;
+}
+.slider:before {
+  position: absolute;
+  content: "";
+  height: 20px;
+  width: 20px;
+  left: 4px;
+  bottom: 4px;
+  background-color: white;
+  transition: 0.4s;
+  border-radius: 50%;
+}
+input:checked + .slider {
+  background-color: #2196f3;
+}
+input:checked + .slider:before {
+  transform: translateX(22px);
+}
+/* --- End Header & Toggle Switch --- */
+
+/* --- NEW: Background Color Controls --- */
+#bg-controls {
+  margin-top: 20px;
+  text-align: center;
+}
+.color-swatches {
+  display: flex;
+  justify-content: center;
+  gap: 15px;
+  margin-top: 10px;
+}
+.color-swatch {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+/* --- End Background Color Controls --- */
